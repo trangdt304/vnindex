@@ -5,7 +5,9 @@ const {
   sma, ema, rsi, bollinger, accumulationDistribution, mcdx, enrich,
 } = require('../server/indicators');
 const { analyze } = require('../server/analysis');
-const { buildStockContext, normalizeAiAnalysis } = require('../server/gemini');
+const {
+  buildStockContext, normalizeAiAnalysis, geminiHttpError,
+} = require('../server/gemini');
 const { watchlistKey, normalizeWatchlist } = require('../server');
 
 function test(name, callback) {
@@ -141,4 +143,10 @@ test('Chuẩn hóa phản hồi Gemini về cấu trúc an toàn cho giao diện
   assert.strictEqual(result.summary, 'Tóm tắt');
   assert.strictEqual(result.tone, 'positive');
   assert(result.disclaimer.includes('không phải khuyến nghị'));
+});
+
+test('Gemini HTTP 503 được trả về như lỗi dịch vụ tạm thời', () => {
+  const error = geminiHttpError(503, 'The service is temporarily unavailable.');
+  assert.strictEqual(error.statusCode, 503);
+  assert.match(error.message, /quá tải.*HTTP 503/);
 });

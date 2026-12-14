@@ -11,7 +11,7 @@
     "dev:web": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/indicators.test.js && node tests/news.test.js && node tests/store.test.js",
+    "test": "node tests/indicators.test.js && node tests/news.test.js && node tests/financial-reports.test.js && node tests/store.test.js",
     "db:migrate": "node scripts/migrate-json-to-db.js"
   },
   "engines": {
@@ -19,8 +19,10 @@
   },
   "dependencies": {
     "dotenv": "16.4.7",
+    "exceljs": "^4.4.0",
     "express": "4.22.2",
     "lightweight-charts": "4.2.3",
+    "multer": "^2.5.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "sqlite3": "^6.0.1"

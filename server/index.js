@@ -4,6 +4,7 @@ require('dotenv').config();
 
 const express = require('express');
 const crypto = require('crypto');
+const multer = require('multer');
 const path = require('path');
 const { fetchPrices } = require('./vndirect');
 const store = require('./store');
@@ -11,6 +12,7 @@ const { enrich } = require('./indicators');
 const { analyze } = require('./analysis');
 const gemini = require('./gemini');
 const { fetchCompanyNews } = require('./news');
+const { MAX_REPORT_BYTES, downloadReport, prepareReport } = require('./financial-reports');
 
 const app = express();
 const port = Number(process.env.PORT || 5173);
@@ -23,6 +25,10 @@ const aiJobs = new Map();
 const aiRequests = new Map();
 const aiRateLimit = Math.max(1, Number(process.env.AI_RATE_LIMIT || 5));
 const aiRateWindowMs = 10 * 60 * 1000;
+const reportUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_REPORT_BYTES, files: 1 },
+});
 
 // Chỉ tin X-Forwarded-For từ reverse proxy chạy trên cùng VM.
 app.set('trust proxy', 'loopback');
@@ -306,6 +312,65 @@ app.post('/api/stocks/:symbol/ai-analysis', async (request, response) => {
   } catch (error) {
     response.status(error.statusCode || 502).json({
       error: error.message || 'Không thể tạo phân tích AI.',
+    });
+  }
+});
+
+app.post('/api/financial-reports/analyze', (request, response, next) => {
+  if (!gemini.configured()) {
+    response.status(503).json({ error: 'Tính năng AI chưa được cấu hình.' });
+    return;
+  }
+  const retryAfter = consumeAiQuota(request);
+  if (retryAfter) {
+    response.set('Retry-After', String(retryAfter));
+    response.status(429).json({
+      error: 'Bạn đã tạo nhiều phân tích AI. Vui lòng thử lại sau ít phút.',
+    });
+    return;
+  }
+  next();
+}, (request, response, next) => {
+  reportUpload.single('file')(request, response, (error) => {
+    if (error) {
+      response.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({
+        error: error.code === 'LIMIT_FILE_SIZE'
+          ? 'File báo cáo vượt quá giới hạn 10 MB.'
+          : 'Không thể nhận file báo cáo.',
+      });
+      return;
+    }
+    next();
+  });
+}, async (request, response) => {
+  const reportUrl = request.body && request.body.url;
+  if (request.file && reportUrl) {
+    response.status(400).json({ error: 'Chỉ chọn tải file lên hoặc nhập URL, không dùng đồng thời.' });
+    return;
+  }
+  if (!request.file && !reportUrl) {
+    response.status(400).json({ error: 'Hãy tải file báo cáo lên hoặc nhập URL HTTPS trực tiếp đến file.' });
+    return;
+  }
+
+  try {
+    const sourceFile = request.file
+      ? {
+        name: request.file.originalname,
+        buffer: request.file.buffer,
+      }
+      : await downloadReport(String(reportUrl).trim());
+    const report = await prepareReport(sourceFile);
+    const result = await gemini.analyzeFinancialReport(report);
+    response.json({
+      ...result,
+      fileName: report.name,
+      model: gemini.modelName(),
+      generatedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    response.status(error.statusCode || 502).json({
+      error: error.message || 'Không thể phân tích báo cáo tài chính.',
     });
   }
 });

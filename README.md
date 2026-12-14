@@ -9,6 +9,7 @@ Dashboard React lấy dữ liệu giá cuối ngày từ VNDirect, lưu cache c�
 - Watchlist có thể thêm/xóa và được lưu phía server theo HMAC của địa chỉ IP
 - Điểm xu hướng, hỗ trợ/kháng cự gần và diễn giải từng tín hiệu
 - 5 tin doanh nghiệp mới nhất theo từng mã từ KBS/Vietstock
+- Phân tích báo cáo tài chính từ file PDF/XLSX/CSV tải lên hoặc URL HTTPS trực tiếp
 - Lưu cache giá và watchlist trong SQLite
 
 ## Chạy dự án
@@ -52,6 +53,10 @@ Endpoint chính: `GET /api/stocks/GEX`; thêm `?refresh=1` để bỏ qua cache.
 Tin doanh nghiệp: `GET /api/stocks/GEX/news`; endpoint trả tối đa 5 tin gần nhất.
 Nhấn **Phân tích bằng AI** hoặc gọi `POST /api/stocks/GEX/ai-analysis` để Gemini
 tổng hợp dữ liệu kỹ thuật. Kết quả được cache theo mã, ngày giá, model và phiên bản prompt.
+Mục **Phân tích báo cáo tài chính** nhận file PDF, XLSX hoặc CSV tối đa 10 MB, hoặc URL
+HTTPS tải trực tiếp một trong các định dạng này. URL chỉ được tải từ địa chỉ IP công khai,
+không theo dõi quá 3 lần chuyển hướng. Báo cáo được gửi đến Gemini để phân tích và không
+được lưu vào ứng dụng; không tải lên tài liệu chứa thông tin nhạy cảm nếu chưa được phép.
 
 ## Public trên Oracle Cloud
 

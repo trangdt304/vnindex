@@ -352,6 +352,146 @@ function NewsPanel({ symbol, news }) {
   );
 }
 
+function FinancialReportPanel() {
+  const [mode, setMode] = useState('upload');
+  const [file, setFile] = useState(null);
+  const [url, setUrl] = useState('');
+  const [result, setResult] = useState(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+
+  const analyzeReport = async (event) => {
+    event.preventDefault();
+    setPending(true);
+    setResult(null);
+    setError('');
+    try {
+      let options;
+      if (mode === 'upload') {
+        if (!file) throw new Error('Hãy chọn file báo cáo cần phân tích.');
+        const body = new FormData();
+        body.append('file', file);
+        options = { method: 'POST', body };
+      } else {
+        if (!url.trim()) throw new Error('Hãy nhập URL HTTPS trực tiếp đến file báo cáo.');
+        options = {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: url.trim() }),
+        };
+      }
+      setResult(await fetchJson('/api/financial-reports/analyze', options));
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <section className="financial-report-card">
+      <div className="card-head">
+        <div>
+          <h2>Phân tích báo cáo tài chính</h2>
+          <p>Tải file lên hoặc nhập URL HTTPS trực tiếp đến báo cáo.</p>
+        </div>
+        <span className="source-pill">PDF · XLSX · CSV</span>
+      </div>
+      <form className="report-form" onSubmit={analyzeReport}>
+        <div className="report-mode" role="group" aria-label="Nguồn báo cáo">
+          <button
+            type="button"
+            className={mode === 'upload' ? 'active' : ''}
+            aria-pressed={mode === 'upload'}
+            onClick={() => setMode('upload')}
+          >
+            Tải file lên
+          </button>
+          <button
+            type="button"
+            className={mode === 'url' ? 'active' : ''}
+            aria-pressed={mode === 'url'}
+            onClick={() => setMode('url')}
+          >
+            Dùng URL
+          </button>
+        </div>
+        {mode === 'upload' ? (
+          <label className="report-input-label">
+            <span>Chọn báo cáo tài chính</span>
+            <input
+              type="file"
+              accept=".pdf,.xlsx,.csv,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              onChange={(event) => setFile(event.target.files[0] || null)}
+            />
+            <small>{file ? file.name : 'PDF, XLSX hoặc CSV · tối đa 10 MB'}</small>
+          </label>
+        ) : (
+          <label className="report-input-label">
+            <span>URL HTTPS trực tiếp đến file</span>
+            <input
+              type="url"
+              value={url}
+              placeholder="https://example.com/bao-cao.pdf"
+              onChange={(event) => setUrl(event.target.value)}
+              maxLength={2048}
+            />
+            <small>Chỉ hỗ trợ liên kết tải trực tiếp PDF, XLSX hoặc CSV.</small>
+          </label>
+        )}
+        <div className="report-submit-row">
+          <button type="submit" disabled={pending}>
+            {pending ? 'Đang phân tích…' : 'Phân tích báo cáo'}
+          </button>
+        </div>
+      </form>
+      {pending ? (
+        <div className="report-status" aria-live="polite">Đang đọc báo cáo và tổng hợp các chỉ số…</div>
+      ) : null}
+      {error ? <div className="report-status report-error" role="alert">{error}</div> : null}
+      {result ? (
+        <div className="report-result" aria-live="polite">
+          <div className="report-result-head">
+            <div>
+              <span className="ai-label">KẾT QUẢ PHÂN TÍCH</span>
+              <h3>{result.company}</h3>
+              <p>{result.period} · {result.fileName}</p>
+            </div>
+            <span className="report-model">{result.model}</span>
+          </div>
+          <p className="report-summary">{result.summary}</p>
+          {result.keyMetrics.length ? (
+            <div className="report-metrics">
+              {result.keyMetrics.map((metric, index) => (
+                <div className="report-metric" key={`${metric.label}-${index}`}>
+                  <span>{metric.label}</span>
+                  <strong>{metric.value}</strong>
+                  {metric.context ? <small>{metric.context}</small> : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
+          <div className="ai-factors">
+            <div className="ai-factor-group positive">
+              <strong>Điểm tích cực</strong>
+              <ul>{result.strengths.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul>
+            </div>
+            <div className="ai-factor-group negative">
+              <strong>Rủi ro cần lưu ý</strong>
+              <ul>{result.risks.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul>
+            </div>
+          </div>
+          <div className="report-conclusion">
+            <strong>Nhận định tổng hợp</strong>
+            <p>{result.conclusion}</p>
+          </div>
+          <small className="ai-disclaimer">{result.disclaimer}</small>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 export default function App() {
   const firstSymbol = initialSymbol();
   const [selection, setSelection] = useState({
@@ -541,6 +681,7 @@ export default function App() {
             Không có dữ liệu để hiển thị cho mã {symbol}.
           </section>
         ) : null}
+        <FinancialReportPanel />
         <NewsPanel symbol={symbol} news={news} />
       </main>
       {loading ? (
